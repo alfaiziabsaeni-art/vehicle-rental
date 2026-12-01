@@ -3,6 +3,9 @@
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\VehicleController;
+use App\Http\Controllers\RegisterFormController;
+use App\Http\Controllers\AppointmentController;
+use App\Http\Controllers\PaymentController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -13,14 +16,53 @@ Route::get('/dashboard', function () {
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
+
+    // ===== Profile (bawaan Breeze) =====
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-});
 
-Route::middleware('auth')->group(function () {
+    // ===== Vehicles =====
+    // 'availability' HARUS di atas '{id}', kalau tidak kata "availability" dianggap sebagai id
     Route::get('/vehicles', [VehicleController::class, 'index'])->name('vehicles.index');
+    Route::get('/vehicles/availability', [VehicleController::class, 'availability'])->name('vehicles.availability');
     Route::get('/vehicles/{id}', [VehicleController::class, 'show'])->name('vehicles.show');
+
+    // ===== Tenant: Register Form =====
+    Route::get('/register-forms', [RegisterFormController::class, 'index'])->name('register-forms.index');
+    Route::get('/register-forms/create', [RegisterFormController::class, 'create'])->name('register-forms.create');
+    Route::post('/register-forms', [RegisterFormController::class, 'store'])->name('register-forms.store');
+
+    // ===== Tenant: Appointment =====
+    Route::get('/appointments', [AppointmentController::class, 'index'])->name('appointments.index');
+    Route::get('/appointments/create', [AppointmentController::class, 'create'])->name('appointments.create');
+    Route::post('/appointments', [AppointmentController::class, 'store'])->name('appointments.store');
+
+    // ===== Tenant: Payment =====
+    Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
+    Route::get('/payments/create', [PaymentController::class, 'create'])->name('payments.create');
+    Route::post('/payments', [PaymentController::class, 'store'])->name('payments.store');
+    Route::get('/payments/{id}/receipt', [PaymentController::class, 'receipt'])->name('payments.receipt');
+
+    // ===== Admin =====
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('/register-forms', [RegisterFormController::class, 'adminIndex'])->name('register-forms.index');
+        Route::get('/register-forms/{id}/edit', [RegisterFormController::class, 'edit'])->name('register-forms.edit');
+        Route::put('/register-forms/{id}', [RegisterFormController::class, 'update'])->name('register-forms.update');
+        Route::delete('/register-forms/{id}', [RegisterFormController::class, 'destroy'])->name('register-forms.destroy');
+
+        Route::get('/appointments', [AppointmentController::class, 'adminIndex'])->name('appointments.index');
+
+        Route::get('/payments', [PaymentController::class, 'adminIndex'])->name('payments.index');
+        Route::put('/payments/{id}/approve', [PaymentController::class, 'approve'])->name('payments.approve');
+        Route::put('/payments/{id}/reject', [PaymentController::class, 'reject'])->name('payments.reject');
+    });
+
+    // ===== Field Worker =====
+    Route::prefix('fieldworker')->name('fieldworker.')->group(function () {
+        Route::get('/appointments', [AppointmentController::class, 'fieldWorkerIndex'])->name('appointments.index');
+        Route::put('/appointments/{id}/do', [AppointmentController::class, 'complete'])->name('appointments.do');
+    });
 });
 
 require __DIR__.'/auth.php';
