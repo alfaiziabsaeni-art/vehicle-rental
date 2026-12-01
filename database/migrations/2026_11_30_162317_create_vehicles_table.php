@@ -12,17 +12,17 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->string('brand', 100);
-            $table->string('category', 50);
+            $table->string('type', 50);
             $table->string('plate_number', 20)->unique();
             $table->string('transmission', 20)->default('automatic');
             $table->unsignedTinyInteger('seats')->default(4);
-            $table->decimal('daily_rate', 12, 2);
-            $table->string('status', 20)->default('available');
+            $table->decimal('price_per_day', 12, 2);
+            $table->string('status', 20)->default('available'); // available atau rented
             $table->string('image_url')->nullable();
             $table->text('description')->nullable();
             $table->timestamps();
 
-            $table->index(['category', 'status']);
+            $table->index(['type', 'status']);
         });
     }
 
