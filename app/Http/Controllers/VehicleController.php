@@ -23,4 +23,15 @@ class VehicleController extends Controller
 
         return view('tenant.vehicles.show', compact('vehicle'));
     }
+
+    public function availability()
+{
+    // DUMMY: nanti Vehicle::select('id', 'name', 'status')->get()
+    $vehicles = [
+        ['id' => 1, 'name' => 'Avanza',  'status' => 'available'],
+        ['id' => 2, 'name' => 'Brio',    'status' => 'available'],
+        ['id' => 3, 'name' => 'Xpander', 'status' => 'rented'],
+    ];
+    return view('vehicles.availability', compact('vehicles'));
+}
 }
