@@ -6,20 +6,22 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('whatsapp_notifications', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('appointment_id')->constrained('appointments')->cascadeOnDelete();
+            $table->string('recipient_phone', 20);
+            $table->string('event_type', 30);
+            $table->text('message_body')->nullable();
+            $table->string('status', 20)->default('queued');
+            $table->timestamp('sent_at')->nullable();
             $table->timestamps();
+
+            $table->index(['appointment_id', 'event_type']);
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('whatsapp_notifications');
