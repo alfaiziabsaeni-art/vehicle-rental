@@ -2,36 +2,44 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Appointment;
+use App\Models\Vehicle;
+use Illuminate\Http\Request;
+
 class VehicleController extends Controller
 {
     public function index()
     {
-        // DUMMY: nanti diganti Vehicle::all()
-        $vehicles = [
-            ['id' => 1, 'name' => 'Avanza', 'type' => 'MPV',  'price_per_day' => 350000, 'status' => 'available'],
-            ['id' => 2, 'name' => 'Brio',   'type' => 'City car', 'price_per_day' => 300000, 'status' => 'available'],
-            ['id' => 3, 'name' => 'Xpander', 'type' => 'MPV', 'price_per_day' => 400000, 'status' => 'rented'],
-        ];
-
+        $vehicles = Vehicle::orderBy('name')->get();
         return view('tenant.vehicles.index', compact('vehicles'));
     }
 
     public function show($id)
     {
-        // DUMMY: nanti diganti Vehicle::findOrFail($id)
-        $vehicle = ['id' => $id, 'name' => 'Avanza', 'type' => 'MPV', 'price_per_day' => 350000, 'status' => 'available'];
-
+        $vehicle = Vehicle::findOrFail($id);
         return view('tenant.vehicles.show', compact('vehicle'));
     }
 
-    public function availability()
-{
-    // DUMMY: nanti Vehicle::select('id', 'name', 'status')->get()
-    $vehicles = [
-        ['id' => 1, 'name' => 'Avanza',  'status' => 'available'],
-        ['id' => 2, 'name' => 'Brio',    'status' => 'available'],
-        ['id' => 3, 'name' => 'Xpander', 'status' => 'rented'],
-    ];
-    return view('vehicles.availability', compact('vehicles'));
-}
+    // Cek ketersediaan. Tanggal opsional: ?pickup_at=...&return_at=...
+    public function availability(Request $request)
+    {
+        $request->validate([
+            'pickup_at' => 'nullable|date',
+            'return_at' => 'nullable|date|after:pickup_at',
+        ]);
+
+        $vehicles = Vehicle::orderBy('name')->get();
+
+        $busyIds = collect();
+        if ($request->filled('pickup_at') && $request->filled('return_at')) {
+            $busyIds = Appointment::overlapping($request->pickup_at, $request->return_at)
+                ->pluck('vehicle_id')->unique();
+        }
+
+        $vehicles->each(function ($v) use ($busyIds) {
+            $v->is_available = $v->status === 'available' && ! $busyIds->contains($v->id);
+        });
+
+        return view('vehicles.availability', compact('vehicles'));
+    }
 }
