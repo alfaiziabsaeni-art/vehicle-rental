@@ -6,6 +6,7 @@ use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\RegisterFormController;
 use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\AdminVehicleController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -57,6 +58,10 @@ Route::middleware('auth')->group(function () {
     // ADMIN -> hanya user dengan role "admin"
     // =====================================================
     Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function () {
+
+        // ===== Admin: CRUD Kendaraan ===== (BARU)
+        Route::resource('vehicles', AdminVehicleController::class)->except(['show']);
+
         Route::get('/register-forms', [RegisterFormController::class, 'adminIndex'])->name('register-forms.index');
         Route::get('/register-forms/{id}/edit', [RegisterFormController::class, 'edit'])->name('register-forms.edit');
         Route::put('/register-forms/{id}', [RegisterFormController::class, 'update'])->name('register-forms.update');
