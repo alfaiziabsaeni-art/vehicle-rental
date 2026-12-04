@@ -2,82 +2,76 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\RegisterForm;
+use App\Models\Vehicle;
 use Illuminate\Http\Request;
 
 class RegisterFormController extends Controller
 {
     // ===== TENANT =====
-    public function index()
+    public function index(Request $request)
     {
-        // DUMMY: nanti RegisterForm::where('tenant_id', auth()->id())->get()
-        $registerForms = $this->dummyForms();
+        $registerForms = RegisterForm::with('vehicle')
+            ->where('tenant_id', $request->user()->id)
+            ->latest()->get();
+
         return view('tenant.register-forms.index', compact('registerForms'));
     }
 
     public function create()
     {
-        // DUMMY: nanti Vehicle::where('status', 'available')->get()
-        $vehicles = [
-            ['id' => 1, 'name' => 'Avanza', 'price_per_day' => 350000],
-            ['id' => 2, 'name' => 'Brio',   'price_per_day' => 300000],
-        ];
+        $vehicles = Vehicle::where('status', 'available')->orderBy('name')->get();
         return view('tenant.register-forms.create', compact('vehicles'));
     }
 
     public function store(Request $request)
     {
-        $request->validate([
-            'vehicle_id'       => 'required|integer',
+        $data = $request->validate([
+            'vehicle_id'       => 'required|exists:vehicles,id',
             'phone_number'     => 'required|string|max:20',
             'appointment_date' => 'required|date|after_or_equal:today',
         ]);
 
-        // TODO DB: simpan dengan tenant_id = $request->user()->id
-        // dan tenant_name = $request->user()->name
+        RegisterForm::create($data + ['tenant_id' => $request->user()->id]);
 
         return redirect()->route('register-forms.index')
-            ->with('success', 'Form berhasil dikirim (dummy).');
+            ->with('success', 'Form berhasil dikirim.');
     }
 
     // ===== ADMIN =====
     public function adminIndex()
     {
-        $registerForms = $this->dummyForms();
+        $registerForms = RegisterForm::with(['tenant', 'vehicle'])->latest()->get();
         return view('admin.register-forms.index', compact('registerForms'));
     }
 
     public function edit($id)
     {
-        $registerForm = collect($this->dummyForms())->firstWhere('id', (int) $id);
-        abort_if(! $registerForm, 404);
+        $registerForm = RegisterForm::with(['tenant', 'vehicle'])->findOrFail($id);
+        $vehicles = Vehicle::orderBy('name')->get();
 
-        return view('admin.register-forms.edit', compact('registerForm'));
+        return view('admin.register-forms.edit', compact('registerForm', 'vehicles'));
     }
 
     public function update(Request $request, $id)
     {
-        $request->validate([
-            'tenant_name'      => 'required|string|max:100',
+        $data = $request->validate([
+            'vehicle_id'       => 'required|exists:vehicles,id',
             'phone_number'     => 'required|string|max:20',
-            'vehicle_id'       => 'required|integer',
             'appointment_date' => 'required|date',
         ]);
 
+        RegisterForm::findOrFail($id)->update($data);
+
         return redirect()->route('admin.register-forms.index')
-            ->with('success', 'Form berhasil diubah (dummy).');
+            ->with('success', 'Form berhasil diubah.');
     }
 
     public function destroy($id)
     {
-        return redirect()->route('admin.register-forms.index')
-            ->with('success', 'Form berhasil dihapus (dummy).');
-    }
+        RegisterForm::findOrFail($id)->delete();
 
-    private function dummyForms(): array
-    {
-        return [
-            ['id' => 1, 'tenant_id' => 1, 'vehicle_id' => 1, 'tenant_name' => 'Budi', 'vehicle_name' => 'Avanza', 'phone_number' => '081234567890', 'appointment_date' => '2026-12-05 10:00'],
-            ['id' => 2, 'tenant_id' => 2, 'vehicle_id' => 2, 'tenant_name' => 'Sari', 'vehicle_name' => 'Brio',   'phone_number' => '081298765432', 'appointment_date' => '2026-12-06 14:00'],
-        ];
+        return redirect()->route('admin.register-forms.index')
+            ->with('success', 'Form berhasil dihapus.');
     }
 }
