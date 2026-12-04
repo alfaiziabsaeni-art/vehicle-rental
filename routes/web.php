@@ -13,6 +13,11 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', function () {
+    // KAN-5: tenant yang baru login/daftar langsung masuk ke katalog kendaraan
+    if (request()->user()->role === 'tenant') {
+        return redirect()->route('vehicles.index');
+    }
+
     return view('dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
