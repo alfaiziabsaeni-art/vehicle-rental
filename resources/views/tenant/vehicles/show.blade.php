@@ -122,6 +122,12 @@
             background: #059669;
         }
 
+        .deskripsi {
+            color: #475569;
+            font-size: 14px;
+            margin: 0 0 20px;
+        }
+
         .tombol-mati {
             background: #e2e8f0;
             color: #94a3b8;
@@ -155,13 +161,33 @@
                         <td>{{ $vehicle['type'] }}</td>
                     </tr>
                     <tr>
+                        <td>Merk</td>
+                        <td>{{ $vehicle['brand'] }}</td>
+                    </tr>
+                    <tr>
+                        <td>Plat Nomor</td>
+                        <td>{{ $vehicle['plate_number'] }}</td>
+                    </tr>
+                    <tr>
+                        <td>Transmisi</td>
+                        <td>{{ $vehicle['transmission'] == 'automatic' ? 'Otomatis (automatic)' : 'Manual' }}</td>
+                    </tr>
+                    <tr>
+                        <td>Jumlah Kursi</td>
+                        <td>{{ $vehicle['seats'] }} kursi</td>
+                    </tr>
+                    <tr>
                         <td>Harga Sewa</td>
                         <td>Rp {{ number_format($vehicle['price_per_day'], 0, ',', '.') }} / hari</td>
                     </tr>
                 </table>
 
+                @if ($vehicle['description'])
+                    <p class="deskripsi">{{ $vehicle['description'] }}</p>
+                @endif
+
                 @if ($vehicle['status'] == 'available')
-                    <a href="{{ route('appointments.create') }}" class="tombol tombol-pilih">Pilih Jadwal</a>
+                    <a href="{{ route('appointments.create', ['vehicle_id' => $vehicle['id']]) }}" class="tombol tombol-pilih">Pilih Jadwal</a>
                 @else
                     <span class="tombol tombol-mati">Belum Bisa Disewa</span>
                 @endif
