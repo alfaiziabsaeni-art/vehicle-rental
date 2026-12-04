@@ -35,4 +35,20 @@ return [
         ],
     ],
 
+    // KAN-12: payment gateway Midtrans (sandbox). Kosongkan key -> mode pembayaran manual.
+    'midtrans' => [
+        'server_key'    => env('MIDTRANS_SERVER_KEY'),
+        'client_key'    => env('MIDTRANS_CLIENT_KEY'),
+        'is_production' => env('MIDTRANS_IS_PRODUCTION', false),
+    ],
+
+    // KAN-11: batas waktu pembayaran (menit) sebelum booking dibatalkan otomatis
+    'payment' => [
+        'expiry_minutes' => env('PAYMENT_EXPIRY_MINUTES', 30),
+    ],
+
+    // KAN-17: WhatsApp gateway Fonnte. Kosongkan token -> pesan hanya dicatat di database.
+    'fonnte' => [
+        'token' => env('FONNTE_TOKEN'),
+    ],
 ];

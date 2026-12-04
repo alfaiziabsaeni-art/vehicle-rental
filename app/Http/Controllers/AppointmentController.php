@@ -7,6 +7,7 @@ use App\Models\Vehicle;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use App\Services\RentalAutomation;
 
 class AppointmentController extends Controller
 {
@@ -15,6 +16,7 @@ class AppointmentController extends Controller
     // KAN-15: Riwayat sewa (My Bookings)
     public function index(Request $request)
     {
+        RentalAutomation::autoCancel();
         $appointments = Appointment::with(['vehicle', 'payments'])
             ->where('tenant_id', $request->user()->id)
             ->latest()->get();
@@ -41,6 +43,7 @@ class AppointmentController extends Controller
             'days'       => 'required|integer|min:1|max:30',
         ]);
 
+        RentalAutomation::autoCancel();
         $vehicle = Vehicle::findOrFail($request->vehicle_id);
 
         // jadwal yang sudah terisi (untuk ditampilkan sebagai info)
@@ -95,6 +98,7 @@ class AppointmentController extends Controller
             return back()->withInput()->withErrors(['pickup_at' => 'Jam ambil sudah lewat, pilih jam lain.']);
         }
 
+        RentalAutomation::autoCancel();
         $vehicle = Vehicle::findOrFail($data['vehicle_id']);
 
         $bentrok = $vehicle->status !== 'available'
