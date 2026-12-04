@@ -6,6 +6,7 @@ use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\RegisterFormController;
 use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PassController;
 use App\Http\Controllers\AdminVehicleController;
 
 Route::get('/', function () {
@@ -13,6 +14,11 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', function () {
+    // KAN-5: tenant yang baru login/daftar langsung masuk ke katalog kendaraan
+    if (request()->user()->role === 'tenant') {
+        return redirect()->route('vehicles.index');
+    }
+
     return view('dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
@@ -45,13 +51,21 @@ Route::middleware('auth')->group(function () {
         // ===== Tenant: Appointment =====
         Route::get('/appointments', [AppointmentController::class, 'index'])->name('appointments.index');
         Route::get('/appointments/create', [AppointmentController::class, 'create'])->name('appointments.create');
+        Route::get('/appointments/slots', [AppointmentController::class, 'slots'])->name('appointments.slots');
         Route::post('/appointments', [AppointmentController::class, 'store'])->name('appointments.store');
 
         // ===== Tenant: Payment =====
         Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
         Route::get('/payments/create', [PaymentController::class, 'create'])->name('payments.create');
         Route::post('/payments', [PaymentController::class, 'store'])->name('payments.store');
+        Route::get('/payments/{id}', [PaymentController::class, 'show'])->whereNumber('id')->name('payments.show');
+        Route::post('/payments/{id}/check', [PaymentController::class, 'checkStatus'])->whereNumber('id')->name('payments.check');
         Route::get('/payments/{id}/receipt', [PaymentController::class, 'receipt'])->name('payments.receipt');
+
+        // ===== Tenant: QR Pass (KAN-14) =====
+        Route::get('/passes', [PassController::class, 'index'])->name('passes.index');
+        Route::get('/passes/{id}', [PassController::class, 'show'])->whereNumber('id')->name('passes.show');
+        Route::post('/passes/{id}/resend', [PassController::class, 'resend'])->whereNumber('id')->name('passes.resend');
     });
 
     // =====================================================
@@ -83,4 +97,7 @@ Route::middleware('auth')->group(function () {
     });
 });
 
+// KAN-12: notifikasi pembayaran dari Midtrans (tanpa login, dicek pakai signature)
+Route::post('/payments/midtrans/notification', [PaymentController::class, 'midtransNotification'])
+    ->name('payments.midtrans.notification');
 require __DIR__.'/auth.php';

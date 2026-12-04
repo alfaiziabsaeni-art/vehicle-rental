@@ -8,10 +8,55 @@ use Illuminate\Http\Request;
 
 class VehicleController extends Controller
 {
-    public function index()
+    // KAN-7: katalog + filter & pencarian
+    // contoh: /vehicles?q=toyota&type=MPV&transmission=automatic&status=available&sort=harga_murah
+    public function index(Request $request)
     {
-        $vehicles = Vehicle::orderBy('name')->get();
-        return view('tenant.vehicles.index', compact('vehicles'));
+        $query = Vehicle::query();
+
+        // Pencarian nama / merk / plat
+        if ($request->filled('q')) {
+            $kata = '%' . $request->q . '%';
+            $query->where(function ($q) use ($kata) {
+                $q->where('name', 'like', $kata)
+                  ->orWhere('brand', 'like', $kata)
+                  ->orWhere('plate_number', 'like', $kata);
+            });
+        }
+
+        if ($request->filled('type')) {
+            $query->where('type', $request->type);
+        }
+
+        if ($request->filled('transmission')) {
+            $query->where('transmission', $request->transmission);
+        }
+
+        if ($request->filled('seats')) {
+            $query->where('seats', '>=', (int) $request->seats);
+        }
+
+        if ($request->status === 'available') {
+            $query->where('status', 'available');
+        }
+
+        // Urutan
+        if ($request->sort === 'harga_murah') {
+            $query->orderBy('price_per_day');
+        } elseif ($request->sort === 'harga_mahal') {
+            $query->orderByDesc('price_per_day');
+        } else {
+            $query->orderBy('name');
+        }
+
+        $vehicles = $query->get();
+
+        // Pilihan untuk dropdown filter diambil dari data yang ada
+        $types         = Vehicle::select('type')->distinct()->orderBy('type')->pluck('type');
+        $transmissions = Vehicle::select('transmission')->distinct()->orderBy('transmission')->pluck('transmission');
+        $totalSemua    = Vehicle::count();
+
+        return view('tenant.vehicles.index', compact('vehicles', 'types', 'transmissions', 'totalSemua'));
     }
 
     public function show($id)
