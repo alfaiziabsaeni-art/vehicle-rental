@@ -120,13 +120,141 @@
             background: white;
             border-radius: 12px;
         }
+
+        /* ===== KAN-7: Filter & pencarian ===== */
+        .filter {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 12px;
+            align-items: end;
+        }
+
+        .filter label {
+            display: block;
+            font-size: 13px;
+            color: #64748b;
+            margin-bottom: 4px;
+        }
+
+        .filter input,
+        .filter select {
+            width: 100%;
+            padding: 9px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 14px;
+            background: white;
+        }
+
+        .filter-cari {
+            grid-column: 1 / -1;
+        }
+
+        .filter-tombol {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-cari {
+            flex: 1;
+            padding: 10px;
+            background: #0f172a;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .btn-reset {
+            padding: 10px 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            color: #0f172a;
+            text-decoration: none;
+            font-size: 14px;
+            background: white;
+        }
+
+        .kartu-spek {
+            font-size: 13px;
+            color: #64748b;
+            margin-bottom: 12px;
+        }
     </style>
 
     <div class="katalog">
-        <p class="katalog-info">Menampilkan {{ count($vehicles) }} kendaraan</p>
+        {{-- ===== Form filter & pencarian (KAN-7) ===== --}}
+        <form method="GET" action="{{ route('vehicles.index') }}" class="filter">
+            <div class="filter-cari">
+                <label for="q">Cari kendaraan</label>
+                <input type="search" id="q" name="q" value="{{ request('q') }}" placeholder="Ketik nama, merk, atau plat nomor...">
+            </div>
 
-        @if (count($vehicles) == 0)
+            <div>
+                <label for="type">Tipe</label>
+                <select id="type" name="type">
+                    <option value="">Semua tipe</option>
+                    @foreach ($types as $type)
+                        <option value="{{ $type }}" @selected(request('type') == $type)>{{ $type }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label for="transmission">Transmisi</label>
+                <select id="transmission" name="transmission">
+                    <option value="">Semua</option>
+                    @foreach ($transmissions as $tr)
+                        <option value="{{ $tr }}" @selected(request('transmission') == $tr)>{{ $tr == 'automatic' ? 'Otomatis' : ($tr == 'manual' ? 'Manual' : ucfirst($tr)) }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label for="seats">Kursi minimal</label>
+                <select id="seats" name="seats">
+                    <option value="">Bebas</option>
+                    @foreach ([2, 4, 5, 7] as $kursi)
+                        <option value="{{ $kursi }}" @selected(request('seats') == $kursi)>{{ $kursi }} kursi</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label for="status">Ketersediaan</label>
+                <select id="status" name="status">
+                    <option value="">Semua</option>
+                    <option value="available" @selected(request('status') == 'available')>Hanya yang tersedia</option>
+                </select>
+            </div>
+
+            <div>
+                <label for="sort">Urutkan</label>
+                <select id="sort" name="sort">
+                    <option value="">Nama A-Z</option>
+                    <option value="harga_murah" @selected(request('sort') == 'harga_murah')>Harga termurah</option>
+                    <option value="harga_mahal" @selected(request('sort') == 'harga_mahal')>Harga termahal</option>
+                </select>
+            </div>
+
+            <div class="filter-tombol">
+                <button type="submit" class="btn-cari">Terapkan</button>
+                <a href="{{ route('vehicles.index') }}" class="btn-reset">Reset</a>
+            </div>
+        </form>
+
+        <p class="katalog-info">Menampilkan {{ count($vehicles) }} dari {{ $totalSemua }} kendaraan</p>
+
+        @if ($totalSemua == 0)
             <div class="kosong">Belum ada kendaraan yang tersedia.</div>
+        @elseif (count($vehicles) == 0)
+            <div class="kosong">Tidak ada kendaraan yang cocok dengan pencarian. Coba ubah filter atau klik Reset.</div>
         @else
             <div class="grid-kendaraan">
                 @foreach ($vehicles as $vehicle)
@@ -144,7 +272,8 @@
                                 @endif
                             </div>
 
-                            <div class="kartu-tipe">{{ $vehicle['type'] }}</div>
+                            <div class="kartu-tipe">{{ $vehicle['brand'] }} · {{ $vehicle['type'] }}</div>
+                            <div class="kartu-spek">{{ $vehicle['transmission'] == 'automatic' ? 'Otomatis' : 'Manual' }} · {{ $vehicle['seats'] }} kursi</div>
 
                             <div class="kartu-harga">
                                 Rp {{ number_format($vehicle['price_per_day'], 0, ',', '.') }}

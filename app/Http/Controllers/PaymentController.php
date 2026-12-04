@@ -5,14 +5,20 @@ namespace App\Http\Controllers;
 use App\Models\Appointment;
 use App\Models\Payment;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
+use App\Services\MidtransService;
+use App\Services\RentalAutomation;
+use App\Services\WhatsAppService;
 
 class PaymentController extends Controller
 {
     // ===== TENANT =====
+
+    // KAN-13: daftar pembayaran saya
     public function index(Request $request)
     {
+        RentalAutomation::autoCancel();
+
         $payments = Payment::with('appointment.vehicle')
             ->whereHas('appointment', fn ($q) => $q->where('tenant_id', $request->user()->id))
             ->latest()->get();
@@ -20,55 +26,175 @@ class PaymentController extends Controller
         return view('tenant.payments.index', compact('payments'));
     }
 
-    // Halaman bayar: /payments/create?appointment_id=1
+    // KAN-11: halaman checkout + sticky countdown. /payments/create?appointment_id=1
     public function create(Request $request)
     {
-        $appointment = Appointment::with('vehicle')
+        RentalAutomation::autoCancel();
+
+        $appointment = Appointment::with('vehicle', 'tenant', 'payments')
             ->where('tenant_id', $request->user()->id)
-            ->where('status', 'pending_payment')
             ->findOrFail($request->query('appointment_id'));
 
-        return view('tenant.payments.create', compact('appointment'));
+        if ($appointment->status !== 'pending_payment') {
+            $payment = $appointment->payments->sortByDesc('id')->first();
+            $pesan = $appointment->status === 'cancelled'
+                ? 'Booking ' . $appointment->booking_code . ' sudah dibatalkan karena batas waktu pembayaran habis.'
+                : 'Booking ' . $appointment->booking_code . ' sudah dibayar.';
+
+            return $payment
+                ? redirect()->route('payments.show', $payment->id)->with('warning', $pesan)
+                : redirect()->route('appointments.index')->with('warning', $pesan);
+        }
+
+        $payment = $this->getOrCreatePayment($appointment);
+
+        // Tenant sudah kirim konfirmasi bayar manual -> tinggal tunggu admin
+        if ($payment->gateway === 'manual' && $payment->status === 'pending') {
+            return redirect()->route('payments.show', $payment->id);
+        }
+
+        return view('tenant.payments.create', [
+            'appointment' => $appointment,
+            'payment'     => $payment,
+            'snapJsUrl'   => MidtransService::snapJsUrl(),
+            'clientKey'   => config('services.midtrans.client_key'),
+        ]);
     }
 
+    // Satu booking = satu tagihan aktif. Kalau belum ada, buat baru dengan batas waktu.
+    private function getOrCreatePayment(Appointment $appointment): Payment
+    {
+        $payment = $appointment->payments()
+            ->whereIn('status', ['unpaid', 'pending'])
+            ->latest('id')->first();
+
+        if (! $payment) {
+            $menit = (int) config('services.payment.expiry_minutes', 30);
+
+            $payment = Payment::create([
+                'appointment_id'   => $appointment->id,
+                'gateway'          => MidtransService::enabled() ? 'midtrans' : 'manual',
+                'gateway_order_id' => 'PAY-' . $appointment->booking_code . '-' . now()->timestamp,
+                'amount'           => $appointment->total_price,
+                'status'           => MidtransService::enabled() ? 'pending' : 'unpaid',
+                'expires_at'       => now()->addMinutes($menit),
+            ]);
+
+            WhatsAppService::bookingCreated($appointment, $payment->expires_at);
+        }
+
+        // Tagihan midtrans tapi key Midtrans belum diisi -> pakai pembayaran manual
+        if ($payment->gateway === 'midtrans' && ! MidtransService::enabled()) {
+            $payment->update(['gateway' => 'manual', 'status' => 'unpaid']);
+        }
+
+        // KAN-12: minta snap token ke Midtrans sekali saja
+        if ($payment->gateway === 'midtrans' && ! $payment->snap_token) {
+            try {
+                $snap = MidtransService::createTransaction($payment);
+                $payment->update(['snap_token' => $snap['token'], 'payment_url' => $snap['redirect_url']]);
+            } catch (\Throwable $e) {
+                Log::error('Midtrans gagal: ' . $e->getMessage());
+                // fallback: tetap bisa bayar manual (transfer + konfirmasi admin)
+                $payment->update(['gateway' => 'manual', 'status' => 'unpaid']);
+                session()->flash('warning', 'Payment gateway sedang tidak bisa dihubungi, pakai pembayaran manual dulu.');
+            }
+        }
+
+        return $payment;
+    }
+
+    // Pembayaran manual: tenant klik "Saya sudah transfer" -> menunggu persetujuan admin
     public function store(Request $request)
     {
         $request->validate(['appointment_id' => 'required|exists:appointments,id']);
+
+        RentalAutomation::autoCancel();
 
         $appointment = Appointment::where('tenant_id', $request->user()->id)
             ->where('status', 'pending_payment')
             ->findOrFail($request->appointment_id);
 
-        if ($appointment->payments()->where('status', 'pending')->exists()) {
+        if ($appointment->payments()->where('status', 'pending')->where('gateway', 'manual')->exists()) {
             return redirect()->route('payments.index')
                 ->with('error', 'Pembayaran untuk booking ini sudah dikirim dan menunggu persetujuan admin.');
         }
 
-        Payment::create([
-            'appointment_id'   => $appointment->id,
-            'gateway'          => 'manual',
-            'gateway_order_id' => 'PAY-' . $appointment->booking_code . '-' . now()->timestamp,
-            'amount'           => $appointment->total_price,
-            'status'           => 'pending',
-            'expires_at'       => now()->addDay(),
-        ]);
+        $payment = $this->getOrCreatePayment($appointment);
 
-        return redirect()->route('payments.index')
-            ->with('success', 'Pembayaran dikirim, menunggu persetujuan admin.');
+        if (! $payment->isPayable()) {
+            return redirect()->route('payments.show', $payment->id)
+                ->with('error', 'Batas waktu pembayaran sudah habis.');
+        }
+
+        $payment->update(['status' => 'pending', 'gateway' => 'manual']);
+
+        return redirect()->route('payments.show', $payment->id)
+            ->with('success', 'Konfirmasi pembayaran dikirim, menunggu persetujuan admin.');
     }
 
+    // KAN-13: halaman status satu pembayaran
+    public function show(Request $request, $id)
+    {
+        RentalAutomation::autoCancel();
+
+        $payment = Payment::with('appointment.vehicle')
+            ->whereHas('appointment', fn ($q) => $q->where('tenant_id', $request->user()->id))
+            ->findOrFail($id);
+
+        return view('tenant.payments.show', compact('payment'));
+    }
+
+    // KAN-12: cek status ke Midtrans (berguna di localhost karena webhook tidak bisa masuk)
+    public function checkStatus(Request $request, $id)
+    {
+        $payment = Payment::with('appointment')
+            ->whereHas('appointment', fn ($q) => $q->where('tenant_id', $request->user()->id))
+            ->findOrFail($id);
+
+        if ($payment->gateway === 'midtrans' && MidtransService::enabled()) {
+            try {
+                MidtransService::applyStatus($payment, MidtransService::getStatus($payment->gateway_order_id));
+            } catch (\Throwable $e) {
+                return back()->with('error', 'Gagal cek status ke Midtrans.');
+            }
+        }
+
+        return redirect()->route('payments.show', $payment->id)->with('success', 'Status pembayaran diperbarui.');
+    }
+
+    // KAN-12: webhook notifikasi dari Midtrans (Payment Notification URL)
+    public function midtransNotification(Request $request)
+    {
+        $data = $request->all();
+
+        if (! MidtransService::validSignature($data)) {
+            return response()->json(['message' => 'Signature tidak valid'], 403);
+        }
+
+        $payment = Payment::where('gateway_order_id', $data['order_id'] ?? '')->first();
+        if (! $payment) {
+            return response()->json(['message' => 'Order tidak ditemukan'], 404);
+        }
+
+        MidtransService::applyStatus($payment, $data);
+
+        return response()->json(['message' => 'OK']);
+    }
+
+    // Link struk lama diarahkan ke QR Pass (KAN-14)
     public function receipt(Request $request, $id)
     {
-        $payment = Payment::with('appointment.vehicle', 'appointment.tenant')
+        $payment = Payment::with('appointment')
             ->whereHas('appointment', fn ($q) => $q->where('tenant_id', $request->user()->id))
             ->findOrFail($id);
 
         if ($payment->status !== 'paid') {
-            return redirect()->route('payments.index')
+            return redirect()->route('payments.show', $payment->id)
                 ->with('error', 'Struk hanya tersedia setelah pembayaran disetujui.');
         }
 
-        return view('tenant.payments.receipt', compact('payment'));
+        return redirect()->route('passes.show', $payment->appointment_id);
     }
 
     // ===== ADMIN =====
@@ -82,14 +208,8 @@ class PaymentController extends Controller
     {
         $payment = Payment::where('status', 'pending')->findOrFail($id);
 
-        DB::transaction(function () use ($payment) {
-            $payment->update(['status' => 'paid', 'paid_at' => now()]);
-            $payment->appointment->update([
-                'status'       => 'confirmed',
-                'qr_token'     => (string) Str::uuid(),
-                'qr_issued_at' => now(),
-            ]);
-        });
+        // lunas -> booking confirmed, QR Pass terbit, WA terkirim ke tenant
+        $payment->markPaid();
 
         return redirect()->route('admin.payments.index')
             ->with('success', 'Pembayaran disetujui.');

@@ -25,10 +25,11 @@
     // [label, nama route, pola route aktif, ikon]
     $menus = [
         'tenant' => [
-            ['Katalog Kendaraan', 'tenant.catalog',      'tenant.catalog*',      'car'],
-            ['Booking Saya',      'tenant.bookings',     'tenant.bookings*',     'calendar'],
-            ['Pembayaran',        'tenant.payments',     'tenant.payments*',     'wallet'],
-            ['QR Pass',           'tenant.passes',       'tenant.passes*',       'qr'],
+            ['Katalog Kendaraan', 'vehicles.index',      'vehicles.*',           'car'],
+            ['Booking Saya',      'appointments.index',  'appointments.*',       'calendar'],
+            ['Pembayaran',        'payments.index',      'payments.*',           'wallet'],
+            ['QR Pass',           'passes.index',        'passes.*',             'qr'],
+            ['Profil Saya',       'profile.edit',        'profile.*',            'users'],
         ],
         'admin' => [
             ['Dashboard',         'admin.dashboard',     'admin.dashboard',      'grid'],
