@@ -75,7 +75,8 @@ class Appointment extends Model
     // (bug lama: "09:00" dibandingkan sebagai teks dengan "09:00:00" -> dianggap bentrok).
     public function scopeOverlapping($query, $pickup, $return)
     {
-        return $query->where('status', '!=', 'cancelled')
+        // booking batal & selesai (unit sudah dikembalikan) tidak menghalangi jadwal lain
+        return $query->whereNotIn('status', ['cancelled', 'completed'])
                      ->where('pickup_at', '<', Carbon::parse($return))
                      ->where('return_at', '>', Carbon::parse($pickup));
     }
@@ -88,7 +89,7 @@ class Appointment extends Model
     public static function slotsFor(Vehicle $vehicle, string $date, int $days): array
     {
         $bookings = self::where('vehicle_id', $vehicle->id)
-            ->where('status', '!=', 'cancelled')
+            ->whereNotIn('status', ['cancelled', 'completed'])
             ->where('return_at', '>', Carbon::parse($date)->startOfDay())
             ->get(['pickup_at', 'return_at']);
 
