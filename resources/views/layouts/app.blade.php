@@ -29,19 +29,23 @@
             ['Booking Saya',      'appointments.index',  'appointments.*',       'calendar'],
             ['Pembayaran',        'payments.index',      'payments.*',           'wallet'],
             ['QR Pass',           'passes.index',        'passes.*',             'qr'],
+            ['Form Registrasi',   'register-forms.index', 'register-forms.*',    'form'],
             ['Profil Saya',       'profile.edit',        'profile.*',            'users'],
         ],
         'admin' => [
             ['Dashboard',         'admin.dashboard',     'admin.dashboard',      'grid'],
-            ['Kendaraan',         'admin.vehicles.index','admin.vehicles*',      'car'],
-            ['Appointment',       'admin.appointments.index','admin.appointments*','calendar'],
-            ['Transaksi',         'admin.transactions.index','admin.transactions*','wallet'],
-            ['Pengguna',          'admin.users.index',   'admin.users*',         'users'],
+            ['Kendaraan',         'admin.vehicles.index','admin.vehicles.*',     'car'],
+            ['Cek Ketersediaan',  'vehicles.availability','vehicles.availability','search'],
+            ['Form Registrasi',   'admin.register-forms.index','admin.register-forms.*','form'],
+            ['Appointment',       'admin.appointments.index','admin.appointments.*','calendar'],
+            ['Transaksi',         'admin.payments.index','admin.payments.*',     'wallet'],
+            ['Pengguna',          'admin.users.index',   'admin.users.*',        'users'],
         ],
         'field_worker' => [
-            ['Scan & Serahkan',   'field.scan',          'field.scan*',          'qr'],
-            ['Jadwal Hari Ini',   'field.schedule',      'field.schedule*',      'calendar'],
-            ['Riwayat Serah-Terima','field.history',     'field.history*',       'clock'],
+            ['Jadwal Serah-Terima','fieldworker.appointments.index','fieldworker.appointments.*','calendar'],
+            ['Scan QR Pass',      'fieldworker.scan',    'fieldworker.scan*',    'qr'],
+            ['Cek Ketersediaan',  'vehicles.availability','vehicles.availability','search'],
+            ['Riwayat Serah-Terima','fieldworker.history','fieldworker.history',  'clock'],
         ],
     ][$role] ?? [];
 
@@ -54,6 +58,8 @@
         'grid'     => '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
         'users'    => '<circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 19a5 5 0 0 0-3-4.6"/>',
         'clock'    => '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+        'form'     => '<path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1zM8 6H6.5A1.5 1.5 0 0 0 5 7.5v12A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-12A1.5 1.5 0 0 0 17.5 6H16M8.5 11h7M8.5 14.5h7M8.5 18h4"/>',
+        'search'   => '<path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/>',
     ];
     $icon = fn ($name) => '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.($icons[$name] ?? '').'</svg>';
     $href = fn ($route) => \Illuminate\Support\Facades\Route::has($route) ? route($route) : '#';

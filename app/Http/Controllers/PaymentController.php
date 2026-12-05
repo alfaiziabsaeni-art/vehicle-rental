@@ -197,11 +197,24 @@ class PaymentController extends Controller
         return redirect()->route('passes.show', $payment->appointment_id);
     }
 
-    // ===== ADMIN =====
-    public function adminIndex()
+    // KAN-57: transaksi + approve/reject. ?status=perlu-dicek (default) | lunas | semua
+    public function adminIndex(Request $request)
     {
-        $payments = Payment::with('appointment.tenant', 'appointment.vehicle')->latest()->get();
-        return view('admin.payments.index', compact('payments'));
+        RentalAutomation::autoCancel();
+
+        $filter = $request->get('status', 'perlu-dicek');
+        $query = Payment::with('appointment.tenant', 'appointment.vehicle')->latest();
+
+        if ($filter === 'perlu-dicek') {
+            $query->where('status', 'pending')->where('gateway', 'manual');
+        } elseif ($filter === 'lunas') {
+            $query->where('status', 'paid');
+        }
+
+        $payments = $query->get();
+        $jumlahPerluDicek = Payment::where('status', 'pending')->where('gateway', 'manual')->count();
+
+        return view('admin.payments.index', compact('payments', 'filter', 'jumlahPerluDicek'));
     }
 
     public function approve($id)
