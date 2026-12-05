@@ -60,6 +60,11 @@ class Appointment extends Model
         return $this->qr_token && in_array($this->status, ['confirmed', 'approved', 'in_use', 'completed']);
     }
 
+    public function handoverChecklists()
+    {
+        return $this->hasMany(HandoverChecklist::class);
+    }
+
     public function whatsappNotifications()
     {
         return $this->hasMany(WhatsappNotification::class);

@@ -127,20 +127,70 @@ class AppointmentController extends Controller
     }
 
     // ===== ADMIN =====
-    public function adminIndex()
+
+    // KAN-55: kelola appointment (filter status, cari kode/nama, tanggal ambil)
+    public function adminIndex(Request $request)
     {
-        $appointments = Appointment::with(['tenant', 'vehicle', 'payments'])->latest()->get();
-        return view('admin.appointments.index', compact('appointments'));
+        RentalAutomation::autoCancel();
+
+        $query = Appointment::with(['tenant', 'vehicle', 'payments'])->latest();
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->filled('q')) {
+            $kata = '%' . $request->q . '%';
+            $query->where(function ($q) use ($kata) {
+                $q->where('booking_code', 'like', $kata)
+                  ->orWhereHas('tenant', fn ($t) => $t->where('name', 'like', $kata))
+                  ->orWhereHas('vehicle', fn ($v) => $v->where('name', 'like', $kata));
+            });
+        }
+
+        if ($request->filled('date')) {
+            $query->whereDate('pickup_at', $request->date);
+        }
+
+        $appointments = $query->get();
+        $statuses = Appointment::STATUS_LABEL;
+
+        return view('admin.appointments.index', compact('appointments', 'statuses'));
+    }
+
+    // Admin membatalkan booking yang belum dipakai
+    public function cancel($id)
+    {
+        $appointment = Appointment::with('payments')->findOrFail($id);
+
+        if (! in_array($appointment->status, ['pending_payment', 'confirmed', 'approved'])) {
+            return back()->with('error', 'Booking ' . $appointment->booking_code . ' sudah ' . strtolower($appointment->statusLabel()) . ' dan tidak bisa dibatalkan.');
+        }
+
+        $appointment->update(['status' => 'cancelled']);
+        $appointment->payments()->whereIn('status', ['unpaid', 'pending'])->update(['status' => 'failed']);
+
+        return back()->with('success', 'Booking ' . $appointment->booking_code . ' dibatalkan.');
     }
 
     // ===== FIELD WORKER =====
-    public function fieldWorkerIndex()
+
+    // KAN-59: jadwal serah-terima (pengambilan & pengembalian)
+    public function fieldWorkerIndex(Request $request)
     {
-        $appointments = Appointment::with(['tenant', 'vehicle'])
-            ->whereIn('status', ['confirmed', 'completed'])
+        $hariIni = $request->get('tampil', 'hari-ini') === 'hari-ini';
+
+        $ambil = Appointment::with(['tenant', 'vehicle', 'handoverChecklists'])
+            ->whereIn('status', ['confirmed', 'approved'])
+            ->when($hariIni, fn ($q) => $q->whereDate('pickup_at', '<=', today()))
             ->orderBy('pickup_at')->get();
 
-        return view('fieldworker.appointments.index', compact('appointments'));
+        $kembali = Appointment::with(['tenant', 'vehicle', 'handoverChecklists'])
+            ->where('status', 'in_use')
+            ->when($hariIni, fn ($q) => $q->whereDate('return_at', '<=', today()))
+            ->orderBy('return_at')->get();
+
+        return view('fieldworker.appointments.index', compact('ambil', 'kembali', 'hariIni'));
     }
 
     // doAppointment (serah terima kendaraan)

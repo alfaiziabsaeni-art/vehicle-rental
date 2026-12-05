@@ -29,4 +29,16 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    // Booking milik penyewa
+    public function appointments()
+    {
+        return $this->hasMany(Appointment::class, 'tenant_id');
+    }
+
+    // Checklist serah-terima yang diisi petugas lapangan
+    public function handoverChecklists()
+    {
+        return $this->hasMany(HandoverChecklist::class, 'field_worker_id');
+    }
 }

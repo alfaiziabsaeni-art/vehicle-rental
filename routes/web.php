@@ -8,6 +8,9 @@ use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PassController;
 use App\Http\Controllers\AdminVehicleController;
+use App\Http\Controllers\AdminDashboardController;
+use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\HandoverController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -17,6 +20,15 @@ Route::get('/dashboard', function () {
     // KAN-5: tenant yang baru login/daftar langsung masuk ke katalog kendaraan
     if (request()->user()->role === 'tenant') {
         return redirect()->route('vehicles.index');
+    }
+
+    // Admin ke dashboard admin, petugas lapangan ke jadwal serah-terima
+    if (request()->user()->role === 'admin') {
+        return redirect()->route('admin.dashboard');
+    }
+
+    if (request()->user()->role === 'field_worker') {
+        return redirect()->route('fieldworker.appointments.index');
     }
 
     return view('dashboard');
@@ -73,6 +85,9 @@ Route::middleware('auth')->group(function () {
     // =====================================================
     Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function () {
 
+        // ===== Admin: Dashboard (KAN-54) =====
+        Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+
         // ===== Admin: CRUD Kendaraan ===== (BARU)
         Route::resource('vehicles', AdminVehicleController::class)->except(['show']);
 
@@ -82,10 +97,16 @@ Route::middleware('auth')->group(function () {
         Route::delete('/register-forms/{id}', [RegisterFormController::class, 'destroy'])->name('register-forms.destroy');
 
         Route::get('/appointments', [AppointmentController::class, 'adminIndex'])->name('appointments.index');
+        Route::put('/appointments/{id}/cancel', [AppointmentController::class, 'cancel'])->name('appointments.cancel');
 
         Route::get('/payments', [PaymentController::class, 'adminIndex'])->name('payments.index');
         Route::put('/payments/{id}/approve', [PaymentController::class, 'approve'])->name('payments.approve');
         Route::put('/payments/{id}/reject', [PaymentController::class, 'reject'])->name('payments.reject');
+        
+        // ===== Admin: Kelola Pengguna (KAN-56) =====
+        Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
+        Route::put('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');
+        Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->name('users.destroy');
     });
 
     // =====================================================
@@ -94,6 +115,13 @@ Route::middleware('auth')->group(function () {
     Route::prefix('fieldworker')->name('fieldworker.')->middleware('role:field_worker')->group(function () {
         Route::get('/appointments', [AppointmentController::class, 'fieldWorkerIndex'])->name('appointments.index');
         Route::put('/appointments/{id}/do', [AppointmentController::class, 'complete'])->name('appointments.do');
+        
+        // ===== Field Worker: Scan QR, checklist, riwayat (KAN-60, 61, 62) =====
+        Route::get('/scan', [HandoverController::class, 'scanForm'])->name('scan');
+        Route::post('/scan', [HandoverController::class, 'scan'])->name('scan.check');
+        Route::get('/handover/{id}', [HandoverController::class, 'create'])->whereNumber('id')->name('handover.create');
+        Route::post('/handover/{id}', [HandoverController::class, 'store'])->whereNumber('id')->name('handover.store');
+        Route::get('/history', [HandoverController::class, 'history'])->name('history');
     });
 });
 
