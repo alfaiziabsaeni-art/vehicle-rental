@@ -7,6 +7,7 @@ use App\Models\Vehicle;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use App\Services\RentalAutomation;
 
 class AppointmentController extends Controller
@@ -95,7 +96,7 @@ class AppointmentController extends Controller
         $return = Carbon::parse($data['return_at']);
 
         if ($pickup->lessThanOrEqualTo(now())) {
-            return back()->withInput()->withErrors(['pickup_at' => 'Jam ambil sudah lewat, pilih jam lain.']);
+            throw ValidationException::withMessages(['pickup_at' => 'Jam ambil sudah lewat, pilih jam lain.']);
         }
 
         RentalAutomation::autoCancel();
@@ -106,8 +107,7 @@ class AppointmentController extends Controller
                 ->where('vehicle_id', $vehicle->id)->exists();
 
         if ($bentrok) {
-            return back()->withInput()
-                ->withErrors(['vehicle_id' => 'Kendaraan tidak tersedia pada tanggal tersebut.']);
+            throw ValidationException::withMessages(['vehicle_id' => 'Kendaraan tidak tersedia pada tanggal tersebut.']);
         }
 
         $days = max(1, (int) ceil($pickup->diffInHours($return) / 24));

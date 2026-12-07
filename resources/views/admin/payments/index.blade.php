@@ -52,7 +52,7 @@
                             <td data-label="Metode">{{ $p->gateway == 'midtrans' ? 'Midtrans' : 'Transfer manual' }}</td>
                             <td data-label="Status">@include('tenant.partials.status-badge', ['status' => $p->status, 'label' => $p->statusLabel()])</td>
                             <td data-label="">
-                                @if ($p->status == 'pending')
+                                @if ($p->status == 'pending' && $p->gateway == 'manual')
                                     <div class="aksi-tabel">
                                         <form method="POST" action="{{ route('admin.payments.approve', $p->id) }}" onsubmit="return confirm('Setujui pembayaran {{ $p->gateway_order_id }}?')">
                                             @csrf
@@ -65,6 +65,8 @@
                                             <button type="submit" class="tombol tombol-merah tombol-kecil">Tolak</button>
                                         </form>
                                     </div>
+                                @elseif ($p->status == 'pending')
+                                    <span class="teks-abu">Menunggu Midtrans</span>
                                 @endif
                             </td>
                         </tr>

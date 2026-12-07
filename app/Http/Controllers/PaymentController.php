@@ -219,7 +219,8 @@ class PaymentController extends Controller
 
     public function approve($id)
     {
-        $payment = Payment::where('status', 'pending')->findOrFail($id);
+        // hanya transfer manual; pembayaran Midtrans dikonfirmasi otomatis lewat webhook
+        $payment = Payment::where('status', 'pending')->where('gateway', 'manual')->findOrFail($id);
 
         // lunas -> booking confirmed, QR Pass terbit, WA terkirim ke tenant
         $payment->markPaid();
@@ -230,7 +231,7 @@ class PaymentController extends Controller
 
     public function reject($id)
     {
-        $payment = Payment::where('status', 'pending')->findOrFail($id);
+        $payment = Payment::where('status', 'pending')->where('gateway', 'manual')->findOrFail($id);
         $payment->update(['status' => 'rejected']);
 
         return redirect()->route('admin.payments.index')
