@@ -12,6 +12,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Percayai reverse proxy Vercel agar HTTPS & session/CSRF terbaca benar
+        $middleware->trustProxies(at: '*');
+
         // Daftarkan middleware role dengan nama pendek 'role'
         // supaya bisa dipakai di route: ->middleware('role:admin')
         $middleware->alias([
