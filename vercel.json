@@ -17,7 +17,7 @@
   "env": {
     "APP_NAME": "Rent Vehicle",
     "APP_ENV": "production",
-    "APP_DEBUG": "true",
+    "APP_DEBUG": "false",
     "APP_LOCALE": "id",
     "APP_TIMEZONE": "Asia/Jakarta",
     "APP_CONFIG_CACHE": "/tmp/config.php",
@@ -32,4 +32,5 @@
     "PAYMENT_EXPIRY_MINUTES": "30"
   }
 }
+
 
